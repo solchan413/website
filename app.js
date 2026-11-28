@@ -7,16 +7,13 @@ const DEFAULT_CONFIG = {
   token: '',
 };
 
-const editor = document.getElementById('editor');
-const preview = document.getElementById('preview');
+const editorCanvas = document.getElementById('editorCanvas');
 const docMeta = document.getElementById('docMeta');
 const syncStatus = document.getElementById('syncStatus');
-const workspace = document.getElementById('workspace');
 
 const refreshBtn = document.getElementById('refreshBtn');
 const saveGithubBtn = document.getElementById('saveGithubBtn');
 const downloadBtn = document.getElementById('downloadBtn');
-const copyBtn = document.getElementById('copyBtn');
 const settingsBtn = document.getElementById('settingsBtn');
 const settingsModal = document.getElementById('settingsModal');
 const closeModalBtn = document.getElementById('closeModalBtn');
@@ -30,6 +27,7 @@ const ghAuthor = document.getElementById('ghAuthor');
 const ghToken = document.getElementById('ghToken');
 
 let currentSha = null;
+let blocks = [];
 
 function getConfig() {
   try {
@@ -60,125 +58,328 @@ function formatInline(text) {
   return html;
 }
 
-function renderMarkdown(md) {
-  const lines = md.replace(/\r\n/g, '\n').split('\n');
-  let html = '';
-  let inList = false;
-  let inBlockquote = false;
-  let i = 0;
+function htmlToInlineMd(node) {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent.replace(/\u00a0/g, ' ');
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return '';
+  const tag = node.tagName;
+  if (tag === 'BR') return ' ';
+  let inner = '';
+  node.childNodes.forEach((child) => {
+    inner += htmlToInlineMd(child);
+  });
+  if (tag === 'STRONG' || tag === 'B') return `**${inner}**`;
+  if (tag === 'EM' || tag === 'I') return `*${inner}*`;
+  if (tag === 'CODE') return `\`${inner}\``;
+  return inner;
+}
 
-  const closeList = () => {
-    if (inList) {
-      html += '</ul>';
-      inList = false;
-    }
-  };
-  const closeQuote = () => {
-    if (inBlockquote) {
-      html += '</blockquote>';
-      inBlockquote = false;
-    }
-  };
+function parseMarkdownToBlocks(md) {
+  const lines = md.replace(/\r\n/g, '\n').split('\n');
+  const result = [];
+  let i = 0;
 
   while (i < lines.length) {
     const line = lines[i];
 
+    // Table
     if (
       line.trim().startsWith('|') &&
       i + 1 < lines.length &&
       /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])
     ) {
-      closeList();
-      closeQuote();
       const headers = line.trim().slice(1, -1).split('|').map((c) => c.trim());
+      const alignLine = lines[i + 1].trim();
       i += 2;
-      html += '<table><thead><tr>';
-      headers.forEach((h) => {
-        html += `<th>${formatInline(h)}</th>`;
-      });
-      html += '</tr></thead><tbody>';
+      const rows = [];
       while (i < lines.length && lines[i].trim().startsWith('|')) {
-        const cells = lines[i].trim().slice(1, -1).split('|').map((c) => c.trim());
-        html += '<tr>';
-        cells.forEach((c) => {
-          html += `<td>${formatInline(c)}</td>`;
-        });
-        html += '</tr>';
+        rows.push(lines[i].trim().slice(1, -1).split('|').map((c) => c.trim()));
         i++;
       }
-      html += '</tbody></table>';
+      result.push({ type: 'table', headers, alignLine, rows });
       continue;
     }
 
+    // Horizontal rule
     if (/^---+$/.test(line.trim())) {
-      closeList();
-      closeQuote();
-      html += '<hr />';
+      result.push({ type: 'hr' });
       i++;
       continue;
     }
 
+    // Heading
     const hMatch = line.match(/^(#{1,3})\s+(.*)$/);
     if (hMatch) {
-      closeList();
-      closeQuote();
-      const level = hMatch[1].length;
-      html += `<h${level}>${formatInline(hMatch[2])}</h${level}>`;
+      result.push({ type: 'heading', level: hMatch[1].length, text: hMatch[2] });
       i++;
       continue;
     }
 
+    // Blockquote
     if (line.startsWith('>')) {
-      closeList();
-      if (!inBlockquote) {
-        html += '<blockquote>';
-        inBlockquote = true;
+      const quoteLines = [];
+      while (i < lines.length && lines[i].startsWith('>')) {
+        quoteLines.push(lines[i].replace(/^>\s?/, ''));
+        i++;
       }
-      html += `<div>${formatInline(line.replace(/^>\s?/, ''))}</div>`;
-      i++;
-      continue;
-    } else {
-      closeQuote();
-    }
-
-    const taskMatch = line.match(/^-\s+\[([ xX])\]\s+(.*)$/);
-    if (taskMatch) {
-      if (!inList) {
-        html += '<ul>';
-        inList = true;
-      }
-      const checked = taskMatch[1].toLowerCase() === 'x';
-      html += `<li class="task-item ${checked ? 'checked' : ''}">
-        <input type="checkbox" data-line="${i}" ${checked ? 'checked' : ''} />
-        <span>${formatInline(taskMatch[2])}</span>
-      </li>`;
-      i++;
+      result.push({ type: 'blockquote', lines: quoteLines });
       continue;
     }
 
-    const ulMatch = line.match(/^-\s+(.*)$/);
-    if (ulMatch) {
-      if (!inList) {
-        html += '<ul>';
-        inList = true;
+    // List (tasks + bullets grouped together)
+    if (/^-\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^-\s+/.test(lines[i])) {
+        const taskMatch = lines[i].match(/^-\s+\[([ xX])\]\s+(.*)$/);
+        if (taskMatch) {
+          items.push({
+            kind: 'task',
+            checked: taskMatch[1].toLowerCase() === 'x',
+            text: taskMatch[2],
+          });
+        } else {
+          items.push({
+            kind: 'bullet',
+            text: lines[i].replace(/^-\s+/, ''),
+          });
+        }
+        i++;
       }
-      html += `<li>${formatInline(ulMatch[1])}</li>`;
-      i++;
+      result.push({ type: 'list', items });
       continue;
     }
 
-    closeList();
     if (line.trim() === '') {
+      result.push({ type: 'blank' });
       i++;
       continue;
     }
-    html += `<p>${formatInline(line)}</p>`;
+
+    result.push({ type: 'paragraph', text: line });
     i++;
   }
 
-  closeList();
-  closeQuote();
-  preview.innerHTML = html;
+  return result;
+}
+
+function serializeBlocksToMarkdown(blockList) {
+  return blockList
+    .map((b) => {
+      if (b.type === 'blank') return '';
+      if (b.type === 'hr') return '---';
+      if (b.type === 'heading') return `${'#'.repeat(b.level)} ${b.text}`;
+      if (b.type === 'blockquote') return b.lines.map((l) => `> ${l}`).join('\n');
+      if (b.type === 'paragraph') return b.text;
+      if (b.type === 'table') {
+        const head = `| ${b.headers.join(' | ')} |`;
+        const sep = b.alignLine || `| ${b.headers.map(() => ':---').join(' | ')} |`;
+        const rows = b.rows.map((r) => `| ${r.join(' | ')} |`);
+        return [head, sep, ...rows].join('\n');
+      }
+      if (b.type === 'list') {
+        return b.items
+          .map((item) =>
+            item.kind === 'task'
+              ? `- [${item.checked ? 'x' : ' '}] ${item.text}`
+              : `- ${item.text}`
+          )
+          .join('\n');
+      }
+      return '';
+    })
+    .join('\n');
+}
+
+function markDirty() {
+  const md = serializeBlocksToMarkdown(blocks);
+  localStorage.setItem('yuzawa_draft', md);
+  setStatus('수정됨 (저장 전)');
+}
+
+function renderInteractiveEditor() {
+  editorCanvas.innerHTML = '';
+
+  blocks.forEach((block) => {
+    if (block.type === 'blank') return;
+
+    if (block.type === 'hr') {
+      editorCanvas.appendChild(document.createElement('hr'));
+      return;
+    }
+
+    if (block.type === 'heading') {
+      const el = document.createElement(`h${block.level}`);
+      el.contentEditable = 'true';
+      el.innerHTML = formatInline(block.text);
+      el.addEventListener('input', () => {
+        block.text = htmlToInlineMd(el).trim();
+        markDirty();
+      });
+      editorCanvas.appendChild(el);
+      return;
+    }
+
+    if (block.type === 'blockquote') {
+      const bq = document.createElement('blockquote');
+      block.lines.forEach((lineText, idx) => {
+        const div = document.createElement('div');
+        div.contentEditable = 'true';
+        div.innerHTML = formatInline(lineText);
+        div.addEventListener('input', () => {
+          block.lines[idx] = htmlToInlineMd(div).trim();
+          markDirty();
+        });
+        bq.appendChild(div);
+      });
+      editorCanvas.appendChild(bq);
+      return;
+    }
+
+    if (block.type === 'paragraph') {
+      const p = document.createElement('p');
+      p.contentEditable = 'true';
+      p.innerHTML = formatInline(block.text);
+      p.addEventListener('input', () => {
+        block.text = htmlToInlineMd(p).trim();
+        markDirty();
+      });
+      editorCanvas.appendChild(p);
+      return;
+    }
+
+    if (block.type === 'table') {
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      const table = document.createElement('table');
+
+      const thead = document.createElement('thead');
+      const trHead = document.createElement('tr');
+      block.headers.forEach((h, colIdx) => {
+        const th = document.createElement('th');
+        th.contentEditable = 'true';
+        th.innerHTML = formatInline(h);
+        th.addEventListener('input', () => {
+          block.headers[colIdx] = htmlToInlineMd(th).trim();
+          markDirty();
+        });
+        trHead.appendChild(th);
+      });
+      const thAction = document.createElement('th');
+      thAction.className = 'row-actions';
+      trHead.appendChild(thAction);
+      thead.appendChild(trHead);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      block.rows.forEach((row, rowIdx) => {
+        const tr = document.createElement('tr');
+        block.headers.forEach((_, colIdx) => {
+          const td = document.createElement('td');
+          td.contentEditable = 'true';
+          td.innerHTML = formatInline(row[colIdx] ?? '');
+          td.addEventListener('input', () => {
+            row[colIdx] = htmlToInlineMd(td).trim();
+            markDirty();
+          });
+          tr.appendChild(td);
+        });
+        const tdDel = document.createElement('td');
+        tdDel.className = 'row-actions';
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'del-btn';
+        delBtn.textContent = '×';
+        delBtn.title = '행 삭제';
+        delBtn.addEventListener('click', () => {
+          block.rows.splice(rowIdx, 1);
+          markDirty();
+          renderInteractiveEditor();
+        });
+        tdDel.appendChild(delBtn);
+        tr.appendChild(tdDel);
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+
+      const addRowBtn = document.createElement('button');
+      addRowBtn.type = 'button';
+      addRowBtn.className = 'add-inline-btn';
+      addRowBtn.textContent = '+ 행 추가';
+      addRowBtn.addEventListener('click', () => {
+        block.rows.push(block.headers.map(() => '-'));
+        markDirty();
+        renderInteractiveEditor();
+      });
+      wrap.appendChild(addRowBtn);
+      editorCanvas.appendChild(wrap);
+      return;
+    }
+
+    if (block.type === 'list') {
+      const group = document.createElement('div');
+      group.className = 'list-group';
+
+      block.items.forEach((item, itemIdx) => {
+        const row = document.createElement('div');
+        row.className = `list-row ${item.kind === 'task' && item.checked ? 'checked' : ''}`;
+
+        if (item.kind === 'task') {
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = item.checked;
+          cb.addEventListener('change', () => {
+            item.checked = cb.checked;
+            row.classList.toggle('checked', item.checked);
+            markDirty();
+          });
+          row.appendChild(cb);
+        } else {
+          const dot = document.createElement('span');
+          dot.className = 'bullet-dot';
+          dot.textContent = '•';
+          row.appendChild(dot);
+        }
+
+        const span = document.createElement('div');
+        span.className = 'item-text';
+        span.contentEditable = 'true';
+        span.innerHTML = formatInline(item.text);
+        span.addEventListener('input', () => {
+          item.text = htmlToInlineMd(span).trim();
+          markDirty();
+        });
+        row.appendChild(span);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'del-btn';
+        delBtn.textContent = '×';
+        delBtn.title = '항목 삭제';
+        delBtn.addEventListener('click', () => {
+          block.items.splice(itemIdx, 1);
+          markDirty();
+          renderInteractiveEditor();
+        });
+        row.appendChild(delBtn);
+
+        group.appendChild(row);
+      });
+
+      const addItemBtn = document.createElement('button');
+      addItemBtn.type = 'button';
+      addItemBtn.className = 'add-inline-btn';
+      addItemBtn.textContent = '+ 일정/체크리스트 추가';
+      addItemBtn.addEventListener('click', () => {
+        block.items.push({ kind: 'task', checked: false, text: '새 항목 입력' });
+        markDirty();
+        renderInteractiveEditor();
+      });
+      group.appendChild(addItemBtn);
+      editorCanvas.appendChild(group);
+    }
+  });
 }
 
 function encodeBase64Utf8(str) {
@@ -200,7 +401,6 @@ async function loadDocument() {
   const cfg = getConfig();
   setStatus('불러오는 중...');
 
-  // Try GitHub Contents API first for freshest content & SHA
   if (cfg.owner && cfg.repo) {
     try {
       const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodeURIComponent(FILE_NAME)}?ref=${encodeURIComponent(cfg.branch)}`;
@@ -212,31 +412,30 @@ async function loadDocument() {
         const data = await res.json();
         currentSha = data.sha;
         const content = decodeBase64Utf8(data.content);
-        editor.value = content;
-        renderMarkdown(content);
+        blocks = parseMarkdownToBlocks(content);
+        renderInteractiveEditor();
         docMeta.textContent = `${cfg.owner}/${cfg.repo} (${cfg.branch}) · 최신 동기화됨`;
-        setStatus('불러오기 완료');
+        setStatus('최신 상태');
         return;
       }
     } catch {
-      // Fallback to relative file fetch
+      // Fallback below
     }
   }
 
-  // Fallback: fetch local/GitHub Pages static file
   try {
     const res = await fetch(`./${encodeURIComponent(FILE_NAME)}`, { cache: 'no-store' });
     if (!res.ok) throw new Error('파일을 불러올 수 없습니다.');
     const content = await res.text();
-    editor.value = content;
-    renderMarkdown(content);
-    docMeta.textContent = '정적 파일에서 불러옴 (GitHub 저장 시 설정 필요)';
-    setStatus('불러오기 완료');
+    blocks = parseMarkdownToBlocks(content);
+    renderInteractiveEditor();
+    docMeta.textContent = '공유 플래너 · 직접 클릭해서 수정하세요';
+    setStatus('준비됨');
   } catch (err) {
     const draft = localStorage.getItem('yuzawa_draft');
     if (draft) {
-      editor.value = draft;
-      renderMarkdown(draft);
+      blocks = parseMarkdownToBlocks(draft);
+      renderInteractiveEditor();
       setStatus('임시 저장본 불러옴');
     } else {
       setStatus(err.message, true);
@@ -256,7 +455,6 @@ async function saveToGitHub() {
   const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodeURIComponent(FILE_NAME)}`;
 
   try {
-    // Always check latest SHA if we don't have one
     if (!currentSha) {
       const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch)}`, {
         headers: {
@@ -271,10 +469,11 @@ async function saveToGitHub() {
       }
     }
 
+    const mdContent = serializeBlocksToMarkdown(blocks);
     const authorLabel = cfg.author ? `by ${cfg.author}` : '';
     const body = {
       message: `Update ${FILE_NAME} ${authorLabel}`.trim(),
-      content: encodeBase64Utf8(editor.value),
+      content: encodeBase64Utf8(mdContent),
       branch: cfg.branch,
     };
     if (currentSha) body.sha = currentSha;
@@ -317,52 +516,18 @@ function openSettings() {
   settingsModal.classList.remove('hidden');
 }
 
-editor.addEventListener('input', () => {
-  renderMarkdown(editor.value);
-  localStorage.setItem('yuzawa_draft', editor.value);
-  setStatus('수정됨 (저장 전)');
-});
-
-preview.addEventListener('change', (e) => {
-  const cb = e.target;
-  if (!cb.matches('input[type="checkbox"][data-line]')) return;
-  const lineIdx = Number(cb.dataset.line);
-  const lines = editor.value.replace(/\r\n/g, '\n').split('\n');
-  if (lines[lineIdx]) {
-    lines[lineIdx] = cb.checked
-      ? lines[lineIdx].replace(/^-\s+\[[ ]\]/, '- [x]')
-      : lines[lineIdx].replace(/^-\s+\[[xX]\]/, '- [ ]');
-    editor.value = lines.join('\n');
-    renderMarkdown(editor.value);
-    localStorage.setItem('yuzawa_draft', editor.value);
-    setStatus('체크박스 수정됨 (저장 전)');
-  }
-});
-
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    workspace.className = `workspace mode-${btn.dataset.mode}`;
-  });
-});
-
 refreshBtn.addEventListener('click', loadDocument);
 saveGithubBtn.addEventListener('click', saveToGitHub);
 
 downloadBtn.addEventListener('click', () => {
-  const blob = new Blob([editor.value], { type: 'text/markdown;charset=utf-8' });
+  const mdContent = serializeBlocksToMarkdown(blocks);
+  const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = FILE_NAME;
   a.click();
   URL.revokeObjectURL(url);
-});
-
-copyBtn.addEventListener('click', async () => {
-  await navigator.clipboard.writeText(editor.value);
-  setStatus('클립보드에 복사됨!');
 });
 
 settingsBtn.addEventListener('click', openSettings);

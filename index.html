@@ -12,16 +12,12 @@
       <span class="brand-icon">❄️</span>
       <div>
         <h1>에치고유자와 《설국》 협업 플래너</h1>
-        <p class="meta-line" id="docMeta">에치고유자와.md 불러오는 중...</p>
+        <p class="meta-line" id="docMeta">불러오는 중...</p>
       </div>
     </div>
 
     <div class="toolbar">
-      <div class="view-tabs" role="group" aria-label="보기 모드">
-        <button type="button" class="tab-btn active" data-mode="split">나란히</button>
-        <button type="button" class="tab-btn" data-mode="preview">미리보기</button>
-        <button type="button" class="tab-btn" data-mode="edit">편집</button>
-      </div>
+      <span class="sync-status" id="syncStatus">준비됨</span>
 
       <button type="button" class="action-btn" id="refreshBtn" title="GitHub에서 최신 내용 불러오기">
         🔄 새로고침
@@ -30,7 +26,7 @@
         ☁️ GitHub 저장
       </button>
       <button type="button" class="action-btn" id="downloadBtn" title="에치고유자와.md 다운로드">
-        ⬇️ .md 저장
+        ⬇️ 저장
       </button>
       <button type="button" class="action-btn" id="settingsBtn" title="GitHub 연동 설정">
         ⚙️ 설정
@@ -38,22 +34,11 @@
     </div>
   </header>
 
-  <main class="workspace mode-split" id="workspace">
-    <section class="pane editor-pane">
-      <div class="pane-header">
-        <span>📝 마크다운 편집기 (<code>에치고유자와.md</code>)</span>
-        <span class="sync-status" id="syncStatus">준비됨</span>
-      </div>
-      <textarea id="editor" spellcheck="false" placeholder="여기에 일정을 작성하세요..."></textarea>
-    </section>
-
-    <section class="pane preview-pane">
-      <div class="pane-header">
-        <span>👀 실시간 미리보기 (체크박스를 클릭하면 바로 수정됩니다)</span>
-        <button type="button" class="mini-btn" id="copyBtn">📋 마크다운 복사</button>
-      </div>
-      <article class="markdown-body" id="preview"></article>
-    </section>
+  <main class="page-wrap">
+    <div class="hint-banner">
+      💡 텍스트, 표 셀, 체크박스를 <strong>클릭해서 바로 수정</strong>할 수 있습니다. 수정 후 <strong>☁️ GitHub 저장</strong>을 눌러 공유하세요.
+    </div>
+    <article class="markdown-body" id="editorCanvas"></article>
   </main>
 
   <!-- GitHub 연동 설정 모달 -->
@@ -64,7 +49,7 @@
         <button type="button" class="close-btn" id="closeModalBtn">✕</button>
       </div>
       <p class="modal-desc">
-        여러 명이 함께 <code>에치고유자와.md</code>를 수정하고 바로 반영하려면 아래 정보를 입력하세요.
+        여러 명이 함께 내용을 수정하고 바로 저장하려면 아래 정보를 입력하세요.
         (입력한 토큰은 현재 브라우저에만 안전하게 저장됩니다.)
       </p>
       <div class="form-group">
