@@ -1,4 +1,4 @@
-const FILE_NAME = '에치고유자와.md';
+const FILE_NAME = '가고지마.md';
 const DEFAULT_CONFIG = {
   owner: 'solchan413',
   repo: 'website',
@@ -193,7 +193,7 @@ function serializeBlocksToMarkdown(blockList) {
 
 function markDirty() {
   const md = serializeBlocksToMarkdown(blocks);
-  localStorage.setItem('yuzawa_draft', md);
+  localStorage.setItem('kagoshima_draft', md);
   setStatus('수정됨 (저장 전)');
 }
 
@@ -432,7 +432,7 @@ async function loadDocument() {
     docMeta.textContent = '공유 플래너 · 직접 클릭해서 수정하세요';
     setStatus('준비됨');
   } catch (err) {
-    const draft = localStorage.getItem('yuzawa_draft');
+    const draft = localStorage.getItem('kagoshima_draft');
     if (draft) {
       blocks = parseMarkdownToBlocks(draft);
       renderInteractiveEditor();
@@ -497,7 +497,7 @@ async function saveToGitHub() {
     }
 
     currentSha = result.content.sha;
-    localStorage.removeItem('yuzawa_draft');
+    localStorage.removeItem('kagoshima_draft');
     const now = new Date().toLocaleTimeString('ko-KR');
     docMeta.textContent = `${cfg.owner}/${cfg.repo} (${cfg.branch}) · 저장됨 (${now})`;
     setStatus('GitHub 저장 완료!');
