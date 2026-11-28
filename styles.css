@@ -63,58 +63,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-}
-
-.presence-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.user-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-}
-
-.user-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.user-pill.editing .user-dot {
-  animation: pulse 1s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.4); opacity: 0.6; }
-}
-
-.nickname-box {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 4px 8px;
-}
-
-.nickname-box input {
-  background: transparent;
-  border: none;
-  color: var(--text);
-  font-size: 0.85rem;
-  width: 96px;
-  outline: none;
+  gap: 8px;
 }
 
 .view-tabs {
@@ -146,7 +95,7 @@ body {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 5px 10px;
+  padding: 6px 11px;
   font-size: 0.82rem;
   cursor: pointer;
 }
@@ -155,21 +104,15 @@ body {
   border-color: var(--accent);
 }
 
-.conn-badge {
-  font-size: 0.75rem;
-  padding: 4px 9px;
-  border-radius: 999px;
+.action-btn.primary {
+  background: var(--accent);
+  color: #0f172a;
+  border-color: var(--accent);
   font-weight: 600;
 }
 
-.conn-badge.online {
-  background: rgba(52, 211, 153, 0.15);
-  color: var(--green);
-}
-
-.conn-badge.offline {
-  background: rgba(251, 113, 133, 0.15);
-  color: var(--red);
+.action-btn.primary:hover {
+  opacity: 0.9;
 }
 
 .workspace {
@@ -225,6 +168,10 @@ body {
   font-size: 0.78rem;
 }
 
+.sync-status.error {
+  color: var(--red);
+}
+
 #editor {
   flex: 1;
   width: 100%;
@@ -241,26 +188,6 @@ body {
 
 .preview-pane {
   background: var(--bg);
-}
-
-.history-drawer {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 10px 16px;
-  font-size: 0.8rem;
-  max-height: 140px;
-  overflow-y: auto;
-}
-
-.history-drawer.hidden {
-  display: none;
-}
-
-.history-item {
-  display: flex;
-  justify-content: space-between;
-  padding: 3px 0;
-  color: var(--muted);
 }
 
 .markdown-body {
@@ -354,6 +281,86 @@ body {
   padding: 2px 6px;
   border-radius: 4px;
   font-size: 0.88em;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.modal-backdrop.hidden {
+  display: none;
+}
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 440px;
+  padding: 20px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.close-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.modal-desc {
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.form-group {
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 @media (max-width: 820px) {

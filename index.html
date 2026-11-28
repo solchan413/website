@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>❄️ 에치고유자와 《설국》 협업 플래너</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">❄️</span>
+      <div>
+        <h1>에치고유자와 《설국》 협업 플래너</h1>
+        <p class="meta-line" id="docMeta">에치고유자와.md 불러오는 중...</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="view-tabs" role="group" aria-label="보기 모드">
+        <button type="button" class="tab-btn active" data-mode="split">나란히</button>
+        <button type="button" class="tab-btn" data-mode="preview">미리보기</button>
+        <button type="button" class="tab-btn" data-mode="edit">편집</button>
+      </div>
+
+      <button type="button" class="action-btn" id="refreshBtn" title="GitHub에서 최신 내용 불러오기">
+        🔄 새로고침
+      </button>
+      <button type="button" class="action-btn primary" id="saveGithubBtn" title="GitHub 저장소에 바로 커밋 & 푸시">
+        ☁️ GitHub 저장
+      </button>
+      <button type="button" class="action-btn" id="downloadBtn" title="에치고유자와.md 다운로드">
+        ⬇️ .md 저장
+      </button>
+      <button type="button" class="action-btn" id="settingsBtn" title="GitHub 연동 설정">
+        ⚙️ 설정
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace mode-split" id="workspace">
+    <section class="pane editor-pane">
+      <div class="pane-header">
+        <span>📝 마크다운 편집기 (<code>에치고유자와.md</code>)</span>
+        <span class="sync-status" id="syncStatus">준비됨</span>
+      </div>
+      <textarea id="editor" spellcheck="false" placeholder="여기에 일정을 작성하세요..."></textarea>
+    </section>
+
+    <section class="pane preview-pane">
+      <div class="pane-header">
+        <span>👀 실시간 미리보기 (체크박스를 클릭하면 바로 수정됩니다)</span>
+        <button type="button" class="mini-btn" id="copyBtn">📋 마크다운 복사</button>
+      </div>
+      <article class="markdown-body" id="preview"></article>
+    </section>
+  </main>
+
+  <!-- GitHub 연동 설정 모달 -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ GitHub 공동 수정 설정</h2>
+        <button type="button" class="close-btn" id="closeModalBtn">✕</button>
+      </div>
+      <p class="modal-desc">
+        여러 명이 함께 <code>에치고유자와.md</code>를 수정하고 바로 반영하려면 아래 정보를 입력하세요.
+        (입력한 토큰은 현재 브라우저에만 안전하게 저장됩니다.)
+      </p>
+      <div class="form-group">
+        <label for="ghOwner">GitHub 아이디 (Owner)</label>
+        <input type="text" id="ghOwner" placeholder="solchan413" />
+      </div>
+      <div class="form-group">
+        <label for="ghRepo">저장소 이름 (Repo)</label>
+        <input type="text" id="ghRepo" placeholder="website" />
+      </div>
+      <div class="form-group">
+        <label for="ghBranch">브랜치 (Branch)</label>
+        <input type="text" id="ghBranch" placeholder="main" />
+      </div>
+      <div class="form-group">
+        <label for="ghAuthor">내 이름 (커밋 기록용)</label>
+        <input type="text" id="ghAuthor" placeholder="예: 지수" />
+      </div>
+      <div class="form-group">
+        <label for="ghToken">GitHub Personal Access Token (Contents: Read &amp; Write)</label>
+        <input type="password" id="ghToken" placeholder="ghp_... 또는 github_pat_..." />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="action-btn" id="clearSettingsBtn">초기화</button>
+        <button type="button" class="action-btn primary" id="saveSettingsBtn">설정 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
