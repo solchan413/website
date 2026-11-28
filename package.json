@@ -1,0 +1,13 @@
+{
+  "name": "echigo-yuzawa-planner",
+  "version": "1.0.0",
+  "description": "에치고유자와.md 다중 사용자 실시간 협업 웹 플래너",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
