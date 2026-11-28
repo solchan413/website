@@ -257,12 +257,35 @@ function renderInteractiveEditor() {
       const trHead = document.createElement('tr');
       block.headers.forEach((h, colIdx) => {
         const th = document.createElement('th');
-        th.contentEditable = 'true';
-        th.innerHTML = formatInline(h);
-        th.addEventListener('input', () => {
-          block.headers[colIdx] = htmlToInlineMd(th).trim();
+        const thInner = document.createElement('div');
+        thInner.className = 'th-inner';
+
+        const thText = document.createElement('span');
+        thText.contentEditable = 'true';
+        thText.innerHTML = formatInline(h);
+        thText.addEventListener('input', () => {
+          block.headers[colIdx] = htmlToInlineMd(thText).trim();
           markDirty();
         });
+        thInner.appendChild(thText);
+
+        if (block.headers.length > 1) {
+          const delColBtn = document.createElement('button');
+          delColBtn.type = 'button';
+          delColBtn.className = 'del-btn';
+          delColBtn.textContent = '×';
+          delColBtn.title = '열 삭제';
+          delColBtn.addEventListener('click', () => {
+            block.headers.splice(colIdx, 1);
+            block.rows.forEach((r) => r.splice(colIdx, 1));
+            block.alignLine = `| ${block.headers.map(() => ':---').join(' | ')} |`;
+            markDirty();
+            renderInteractiveEditor();
+          });
+          thInner.appendChild(delColBtn);
+        }
+
+        th.appendChild(thInner);
         trHead.appendChild(th);
       });
       const thAction = document.createElement('th');
@@ -303,6 +326,9 @@ function renderInteractiveEditor() {
       table.appendChild(tbody);
       wrap.appendChild(table);
 
+      const tableActions = document.createElement('div');
+      tableActions.className = 'table-actions';
+
       const addRowBtn = document.createElement('button');
       addRowBtn.type = 'button';
       addRowBtn.className = 'add-inline-btn';
@@ -312,7 +338,22 @@ function renderInteractiveEditor() {
         markDirty();
         renderInteractiveEditor();
       });
-      wrap.appendChild(addRowBtn);
+
+      const addColBtn = document.createElement('button');
+      addColBtn.type = 'button';
+      addColBtn.className = 'add-inline-btn';
+      addColBtn.textContent = '+ 열 추가';
+      addColBtn.addEventListener('click', () => {
+        block.headers.push('새 열');
+        block.alignLine = `| ${block.headers.map(() => ':---').join(' | ')} |`;
+        block.rows.forEach((r) => r.push('-'));
+        markDirty();
+        renderInteractiveEditor();
+      });
+
+      tableActions.appendChild(addRowBtn);
+      tableActions.appendChild(addColBtn);
+      wrap.appendChild(tableActions);
       editorCanvas.appendChild(wrap);
       return;
     }

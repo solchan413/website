@@ -203,6 +203,23 @@ body {
   background: var(--surface-2);
 }
 
+.th-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.th-inner span {
+  flex: 1;
+}
+
+.table-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .row-actions {
   width: 34px;
   text-align: center !important;
